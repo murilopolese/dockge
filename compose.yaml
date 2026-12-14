@@ -1,6 +1,12 @@
 services:
   dockge:
-    image: louislam/dockge:1
+    # Build the image locally (includes the patched backend and the /new frontend).
+    # Requires frontend-dist/ and frontend-new-dist/ to be built first:
+    #   npm run build:frontend && npm run build:frontend-new
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: dockge-local:latest
     restart: unless-stopped
     ports:
       # Host Port : Container Port
@@ -16,7 +22,7 @@ services:
       # ⚠️ READ IT CAREFULLY. If you did it wrong, your data could end up writing into a WRONG PATH.
       # ⚠️ 1. FULL path only. No relative path (MUST)
       # ⚠️ 2. Left Stacks Path === Right Stacks Path (MUST)
-      - /opt/stacks:/opt/stacks
+      - /home/murilo/Projects/dockge/stacks:/opt/stacks
     environment:
       # Tell Dockge where is your stacks directory
       - DOCKGE_STACKS_DIR=/opt/stacks

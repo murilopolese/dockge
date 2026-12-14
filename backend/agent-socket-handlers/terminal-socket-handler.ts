@@ -84,7 +84,7 @@ export class TerminalSocketHandler extends AgentSocketHandler {
         });
 
         // Interactive Terminal for containers
-        agentSocket.on("interactiveTerminal", async (stackName : unknown, serviceName : unknown, shell : unknown, callback) => {
+        agentSocket.on("interactiveTerminal", async (stackName : unknown, serviceName : unknown, shell : unknown, rows : unknown, cols : unknown, callback) => {
             try {
                 checkLogin(socket);
 
@@ -100,12 +100,26 @@ export class TerminalSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Shell must be a string.");
                 }
 
+                // Older clients pass the callback directly in place of rows
+                let rowsNum : number | undefined = undefined;
+                let colsNum : number | undefined = undefined;
+                if (typeof(rows) === "function") {
+                    callback = rows as (res : object) => void;
+                } else {
+                    if (typeof(rows) === "number") {
+                        rowsNum = rows;
+                    }
+                    if (typeof(cols) === "number") {
+                        colsNum = cols;
+                    }
+                }
+
                 log.debug("interactiveTerminal", "Stack name: " + stackName);
                 log.debug("interactiveTerminal", "Service name: " + serviceName);
 
                 // Get stack
                 const stack = await Stack.getStack(server, stackName);
-                stack.joinContainerTerminal(socket, serviceName, shell);
+                stack.joinContainerTerminal(socket, serviceName, shell, 0, rowsNum, colsNum);
 
                 callbackResult({
                     ok: true,

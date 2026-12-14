@@ -36,6 +36,7 @@ import { AgentProxySocketHandler } from "./socket-handlers/agent-proxy-socket-ha
 import { AgentSocketHandler } from "./agent-socket-handler";
 import { AgentSocket } from "../common/agent-socket";
 import { ManageAgentSocketHandler } from "./socket-handlers/manage-agent-socket-handler";
+import { PrometheusSocketHandler } from "./socket-handlers/prometheus-socket-handler";
 import { Terminal } from "./terminal";
 
 export class DockgeServer {
@@ -45,6 +46,7 @@ export class DockgeServer {
     io : socketIO.Server;
     config : Config;
     indexHTML : string = "";
+    newIndexHTML : string = "";
 
     /**
      * List of express routers
@@ -59,6 +61,7 @@ export class DockgeServer {
     socketHandlerList : SocketHandler[] = [
         new MainSocketHandler(),
         new ManageAgentSocketHandler(),
+        new PrometheusSocketHandler(),
     ];
 
     agentProxySocketHandler = new AgentProxySocketHandler();
@@ -171,6 +174,15 @@ export class DockgeServer {
             }
         }
 
+        // Optional alternative frontend, served at /new (see frontend-new/)
+        try {
+            this.newIndexHTML = fs.readFileSync("./frontend-new-dist/index.html").toString();
+            log.info("server", "Alternative frontend found, serving at /new");
+        } catch (e) {
+            // Not fatal: /new is only available if it was built via "npm run build:frontend-new"
+            log.info("server", "Alternative frontend (/new) is not built. Run 'npm run build:frontend-new' to enable it.");
+        }
+
         // Create express
         this.app = express();
 
@@ -197,8 +209,23 @@ export class DockgeServer {
             enableBrotli: true,
         }));
 
+        // Static files of the alternative frontend at /new
+        if (fs.existsSync("./frontend-new-dist")) {
+            this.app.use("/new", expressStaticGzip("frontend-new-dist", {
+                enableBrotli: true,
+            }));
+        }
+
         // Universal Route Handler, must be at the end of all express routes.
-        this.app.get("*", async (_request, response) => {
+        this.app.get("*", async (request, response) => {
+            if (request.path === "/new" || request.path.startsWith("/new/")) {
+                if (this.newIndexHTML) {
+                    response.send(this.newIndexHTML);
+                } else {
+                    response.status(404).send("Alternative frontend (/new) is not built. Run 'npm run build:frontend-new' to build it.");
+                }
+                return;
+            }
             response.send(this.indexHTML);
         });
 

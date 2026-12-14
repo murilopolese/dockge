@@ -3,6 +3,8 @@ import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
 import { Stack } from "../stack";
 import { AgentSocket } from "../../common/agent-socket";
+import { log } from "../log";
+import childProcessAsync from "promisify-child-process";
 
 export class DockerSocketHandler extends AgentSocketHandler {
     create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
@@ -251,6 +253,41 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     dockerStats,
                 }, callback);
                 server.sendStackList();
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Compose project list (running compose projects with service counts)
+        agentSocket.on("composeProjectList", async (callback) => {
+            try {
+                checkLogin(socket);
+
+                const projects : { name : string, services : number }[] = [];
+                try {
+                    const res = await childProcessAsync.spawn("docker", [ "compose", "ls", "--all", "--format", "json" ], {
+                        encoding: "utf-8",
+                    });
+
+                    if (res.stdout) {
+                        const composeList = JSON.parse(res.stdout.toString()) as { Name?: string, Services?: string[] }[];
+                        for (const obj of composeList) {
+                            if (obj.Name && obj.Name !== "dockge") {
+                                projects.push({
+                                    name: obj.Name,
+                                    services: Array.isArray(obj.Services) ? obj.Services.length : 0,
+                                });
+                            }
+                        }
+                    }
+                } catch (e) {
+                    log.error("composeProjectList", e);
+                }
+
+                callbackResult({
+                    ok: true,
+                    projects,
+                }, callback);
             } catch (e) {
                 callbackError(e, callback);
             }

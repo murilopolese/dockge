@@ -4,7 +4,6 @@ import Layout from "./layouts/Layout.vue";
 import Setup from "./pages/Setup.vue";
 import Dashboard from "./pages/Dashboard.vue";
 import DashboardHome from "./pages/DashboardHome.vue";
-import Console from "./pages/Console.vue";
 import Compose from "./pages/Compose.vue";
 import ContainerTerminal from "./pages/ContainerTerminal.vue";
 
@@ -56,12 +55,13 @@ const routes = [
                         ]
                     },
                     {
+                        // The console grants arbitrary shell access to agents — disabled for security
                         path: "/console",
-                        component: Console,
+                        redirect: "/",
                     },
                     {
                         path: "/console/:endpoint",
-                        component: Console,
+                        redirect: "/",
                     },
                     {
                         path: "/settings",
