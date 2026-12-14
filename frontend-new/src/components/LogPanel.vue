@@ -16,7 +16,7 @@
             <button class="slop-btn slop-btn-ghost slop-btn-sm" title="Follow output" @click="toggleFollow">
                 {{ follow ? "⬇ Follow" : "⬇ Paused" }}
             </button>
-            <button class="slop-btn slop-btn-ghost slop-btn-sm" title="Larger" @click="grow">＋</button>
+            <button class="slop-btn slop-btn-ghost slop-btn-sm" title="Fullscreen" @click="fullscreen = true">⛶</button>
             <button class="slop-btn slop-btn-ghost slop-btn-sm" title="Clear view" @click="clearView">Clear</button>
         </div>
 
@@ -106,9 +106,7 @@ const serviceFilter = ref(props.initialService || "");
 const search = ref("");
 const follow = ref(true);
 const fullscreen = ref(false);
-const heightSteps = [ props.height || "560px", "720px", "90vh" ];
-const heightIndex = ref(0);
-const currentHeight = computed(() => heightSteps[heightIndex.value]);
+const currentHeight = computed(() => props.height || "560px");
 
 const body = ref<HTMLDivElement | null>(null);
 const fsBody = ref<HTMLDivElement | null>(null);
@@ -205,10 +203,6 @@ function toggleFollow() {
         stickBottom = true;
         scrollBody();
     }
-}
-
-function grow() {
-    heightIndex.value = Math.min(heightIndex.value + 1, heightSteps.length - 1);
 }
 
 function clearView() {

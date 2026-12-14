@@ -6,11 +6,11 @@
 
     <div v-else class="app-shell">
         <aside class="sidebar">
-            <div class="sidebar-brand">
+            <router-link to="/" class="sidebar-brand" title="Dashboard">
                 <span class="brand-dot">✨</span>
                 <span class="slop-text-gradient">Dockge</span>
                 <span class="slop-serif-emphasis slop-text-gradient-hot">next</span>
-            </div>
+            </router-link>
 
             <div class="sidebar-body">
                 <button class="btn btn-primary sidebar-compose" @click="goNewStack">✨ Compose →</button>
