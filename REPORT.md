@@ -18,7 +18,7 @@ flowchart TB
 
 | Folder | Role |
 |---|---|
-| `frontend/` | Vue 3 SPA. Built by Vite to `frontend-dist/`, which the backend serves statically in production. |
+| `frontend/` | Vue 3 SPA served at `/`. Built by Vite to `frontend-dist/`, which the backend serves statically in production. |
 | `backend/` | Express HTTP server + socket.io server on port 5001. All business logic lives here. |
 | `common/` | Code shared by both sides — `util-common.ts` and notably `agent-socket.ts` (the "AgentSocket" event-bus used on both ends of the agent channel). |
 | `extra/` | Dev/release scripts (version bumping, docker test, password reset CLI, etc.). |
@@ -46,19 +46,19 @@ There are **no REST endpoints of substance** — everything except serving stati
 
 ## 3. Frontend layout
 
-- `frontend/src/main.ts` — app bootstrap; registers router, i18n, toasts; the root component holds global login state.
-- `frontend/src/mixins/socket.ts` — **the single most important file for frontend work**. It's a Vue mixin mixed into components that need the socket. It owns:
+- `frontend/src/main.ts` — app bootstrap; registers the router and mounts the app; `initSocket()` owns the global connection state.
+- `frontend/src/store.ts` — **the single most important file for frontend work**. It owns:
   - the one global `socket.io-client` connection,
   - login/logout/token storage,
   - the `AgentSocket` (client side) that receives events wrapped in the `"agent"` envelope,
   - reactive `stackList`, `allAgentStackList`, `agentList`, `agentStatusList` data,
   - terminal binding (`terminalMap`, xterm instances).
-- `frontend/src/pages/` — route pages: `Setup`, `Dashboard`/`DashboardHome`, `Compose`, `Console`, `ContainerTerminal`, `Settings`.
-- `frontend/src/components/` — `Login.vue`, `StackList/StackListItem`, `Terminal.vue`, `DockerStat.vue`, `TwoFADialog.vue`, settings sub-components, etc.
-- `frontend/src/router.ts` — vue-router routes (note `/compose/:stackName/:endpoint` — the endpoint is part of the URL).
-- `frontend/vite.config.ts` — dev server on port **5000** (backend runs on **5001**); injects `FRONTEND_VERSION` at build time (frontend/backend version mismatch triggers a page reload).
+- `frontend/src/pages/` — route pages: `Setup`, `Login`, `Dashboard`, `Stack`, `Agents`.
+- `frontend/src/components/` — `Toasts.vue`, `TerminalPanel.vue`, `LogPanel.vue`, `StatusPill.vue`.
+- `frontend/src/router.ts` — vue-router routes (`/`, `/stack`, `/agents`, `/login`, `/setup`).
+- `frontend/vite.config.ts` — dev server on port **5002** (backend runs on **5001**); builds to `frontend-dist/` with base `/`.
 
-Build/run: `npm run dev` starts the backend (tsx watch, port 5001) and the Vite dev server (port 5000) concurrently; in dev the frontend connects to `location.hostname:5001` explicitly (see `socket.ts` lines 159–164).
+Build/run: `npm run dev` starts the backend (tsx watch, port 5001) and the Vite dev server (port 5002) concurrently; in dev the frontend connects to `location.hostname:5001` explicitly (see `store.ts`).
 
 ## 4. Authentication flow
 
@@ -113,17 +113,12 @@ So the frontend never needs to know whether an operation runs locally or remotel
 
 **Stack data:** `getStack` returns `{ok, stack: {name, status, tags?, composeYAML, composeENV, ...}}` (full JSON); the periodic `stackList` uses `toSimpleJSON` (no file contents) for the dashboard. Compose/ENV contents live only in files, read lazily by the `Stack` model.
 
-## 6. Notes for modifying / running an alternative frontend
+## 6. Notes for modifying the frontend
 
-Given the goal of adjusting the frontend or running an alternative version side-by-side with the original:
+1. **The API is entirely socket.io + one JWT** — no cookies, no CSRF token, no REST surface to replicate.
+2. **Auth contract:** `login` → save `res.token`; on reconnect emit `loginByToken`; treat `"autoLogin"` specially; token is a plain JWT (payload has `username`, `h`) — you can decode it with `jwt-decode` to show the username, as the frontend does.
+3. **When modifying the frontend:** no changes needed in the backend — build with `npm run build:frontend` into `frontend-dist/`.
+4. **Terminal streaming** is the most stateful part: `terminalJoin` returns a scrollback buffer, then `terminalWrite` streams bytes; the frontend keeps a `Map` of xterm instances via `bindTerminal/unbindTerminal` in `store.ts`.
+5. **Testing without touching the production instance:** `npm run dev` gives the whole stack locally (backend 5001 + frontend dev server 5002) against a fresh `./data` SQLite DB and `./stacks` folder — a safe sandbox for protocol experiments.
 
-1. **Alternative frontend running side-by-side is quite feasible** because:
-   - The API is entirely socket.io + one JWT — no cookies, no CSRF token, no REST surface to replicate.
-   - In **development mode** the server allows `origin: "*"` and bypasses origin checks, so a second SPA served by its own Vite dev server (any port) can connect to `ws://host:5001` directly. Just replicate the `login`/`loginByToken`/`agent` protocol (largely defined by `main-socket-handler.ts`, `docker-socket-handler.ts`, `terminal-socket-handler.ts` and the client mixin).
-   - For **production side-by-side**, you'd need the origin check to pass: either serve your alternative frontend from the *same host:port* (e.g., mount it under a path in a reverse proxy in front of Dockge, or patch `allowRequest`/`cors` in `dockge-server.ts` to accept your origin), or set `UPTIME_KUMA_WS_ORIGIN_CHECK=bypass` (understood by Dockge despite the Uptime Kuma name) — the latter is the quickest hack for a trusted internal network.
-2. **Auth contract to replicate:** `login` → save `res.token`; on reconnect emit `loginByToken`; treat `"autoLogin"` specially; token is a plain JWT (payload has `username`, `h`) — you can decode it with `jwt-decode` to show the username, as the original does.
-3. **When modifying the built-in frontend:** no changes needed in the backend — build with `npm run build:frontend` into `frontend-dist/`. Also bump-aware: if your modified frontend's `FRONTEND_VERSION` differs from the server version, the stock code reloads the page on `info.version` mismatch (watcher in `socket.ts`); keep `npm_package_version` as is or adjust that watcher.
-4. **Terminal streaming** is the most stateful part: `terminalJoin` returns a scrollback buffer, then `terminalWrite` streams bytes; the frontend keeps a `Map` of xterm instances. If an alternative frontend wants terminals, reuse `@xterm/xterm` and mirror `bindTerminal/unbindTerminal`.
-5. **Testing without touching the production instance:** `npm run dev` gives the whole stack locally (backend 5001 + frontend 5000) against a fresh `./data` SQLite DB and `./stacks` folder — a safe sandbox for protocol experiments.
-
-Key files to study for frontend work, in order: `frontend/src/mixins/socket.ts`, `backend/socket-handlers/main-socket-handler.ts`, `backend/agent-socket-handlers/docker-socket-handler.ts`, `backend/socket-handlers/agent-proxy-socket-handler.ts`, and `common/agent-socket.ts`.
+Key files to study for frontend work, in order: `frontend/src/store.ts`, `backend/socket-handlers/main-socket-handler.ts`, `backend/agent-socket-handlers/docker-socket-handler.ts`, `backend/socket-handlers/agent-proxy-socket-handler.ts`, and `common/agent-socket.ts`.

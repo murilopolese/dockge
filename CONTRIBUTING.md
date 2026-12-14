@@ -7,15 +7,12 @@ Here are some references:
 ### ✅ Usually accepted:
 - Bug fix
 - Security fix
-- Adding new language files (see [these instructions](https://github.com/louislam/dockge/blob/master/frontend/src/lang/README.md))
-- Adding new language keys: `$t("...")`
 
 ### ⚠️ Discussion required:
 - Large pull requests
 - New features
 
 ### ❌ Won't be merged:
-- A dedicated PR for translating existing languages (see [these instructions](https://github.com/louislam/dockge/blob/master/frontend/src/lang/README.md))
 - Do not pass the auto-test
 - Any breaking changes
 - Duplicated pull requests
@@ -84,7 +81,7 @@ It is mainly a socket.io app + express.js.
 
 ## Frontend Dev Server
 
-It binds to `0.0.0.0:5000` by default. The frontend dev server is used for development only.
+It binds to `0.0.0.0:5002` by default. The frontend dev server is used for development only.
 
 For production, it is not used. It will be compiled to `frontend-dist` directory instead.
 

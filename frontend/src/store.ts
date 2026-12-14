@@ -4,7 +4,7 @@ import jwtDecode from "jwt-decode";
 import { AgentSocket } from "../../common/agent-socket";
 
 /**
- * Slopstrap runtime (loaded via frontend-new/public/slopstrap.js)
+ * Slopstrap runtime (loaded via frontend/public/slopstrap.js)
  */
 declare global {
     interface Window {

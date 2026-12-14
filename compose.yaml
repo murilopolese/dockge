@@ -1,8 +1,8 @@
 services:
   dockge:
-    # Build the image locally (includes the patched backend and the /new frontend).
-    # Requires frontend-dist/ and frontend-new-dist/ to be built first:
-    #   npm run build:frontend && npm run build:frontend-new
+    # Build the image locally.
+    # Requires frontend-dist/ to be built first:
+    #   npm run build:frontend
     build:
       context: .
       dockerfile: docker/Dockerfile

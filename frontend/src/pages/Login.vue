@@ -4,7 +4,6 @@
             <h1 class="auth-title">
                 <span class="brand-dot">✨</span>
                 <span class="slop-text-gradient">Dockge</span>
-                <span class="slop-serif-emphasis slop-text-gradient-hot">next</span>
             </h1>
             <p class="auth-sub slop-muted">Sign in to your Dockge instance</p>
 

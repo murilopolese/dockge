@@ -1,29 +1,22 @@
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
-import Components from "unplugin-vue-components/vite";
-import { BootstrapVueNextResolver } from "unplugin-vue-components/resolvers";
 import viteCompression from "vite-plugin-compression";
-import "vue";
 
 const viteCompressionFilter = /\.(js|mjs|json|css|html|svg)$/i;
 
-// https://vitejs.dev/config/
+// The frontend served by the backend at /
 export default defineConfig({
-    server: {
-        port: 5000,
-    },
-    define: {
-        "FRONTEND_VERSION": JSON.stringify(process.env.npm_package_version),
-    },
     root: "./frontend",
+    base: "/",
+    server: {
+        port: 5002,
+    },
     build: {
         outDir: "../frontend-dist",
+        emptyOutDir: true,
     },
     plugins: [
         vue(),
-        Components({
-            resolvers: [ BootstrapVueNextResolver() ],
-        }),
         viteCompression({
             algorithm: "gzip",
             filter: viteCompressionFilter,

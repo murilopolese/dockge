@@ -12,9 +12,8 @@ COPY --chown=node:node  ./package.json ./package.json
 COPY --chown=node:node  ./package-lock.json ./package-lock.json
 RUN npm ci
 COPY --chown=node:node  ./frontend ./frontend
-COPY --chown=node:node  ./frontend-new ./frontend-new
 COPY --chown=node:node  ./common ./common
-RUN npm run build:frontend && npm run build:frontend-new
+RUN npm run build:frontend
 
 ############################################
 # ⭐ Main Image
@@ -24,7 +23,6 @@ WORKDIR /app
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck
 COPY --from=build /app/node_modules /app/node_modules
 COPY --from=build /app/frontend-dist /app/frontend-dist
-COPY --from=build /app/frontend-new-dist /app/frontend-new-dist
 COPY --chown=node:node  . .
 RUN mkdir ./data
 
