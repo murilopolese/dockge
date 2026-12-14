@@ -31,15 +31,7 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
-          build-args: |
-            VITE_AUTH0_DOMAIN=${{ secrets.VITE_AUTH0_DOMAIN }}
-            VITE_AUTH0_CLIENT_ID=${{ secrets.VITE_AUTH0_CLIENT_ID }}
-            VITE_AUTH0_AUDIENCE=${{ secrets.VITE_AUTH0_AUDIENCE }}
-            VITE_API_URL=${{ secrets.VITE_API_URL }}
-            VITE_API_URL_V2=${{ secrets.VITE_API_URL_V2 }}
-            VITE_SLACK_CLIENT_ID=${{ secrets.VITE_SLACK_CLIENT_ID }}
-            VITE_SLACK_REDIRECT_URI=${{ secrets.VITE_SLACK_REDIRECT_URI }}
           tags: |
-            ghcr.io/ico-partners/footprints-frontend:${{ github.sha }}
-            ghcr.io/ico-partners/footprints-frontend:staging
+            ghcr.io/murilopolese/dockge:${{ github.sha }}
+            ghcr.io/murilopolese/dockge:staging
           push: true
