@@ -40,7 +40,7 @@
             <div v-if="!isAdd && stack.isManagedByDockge" class="stack-header-actions">
                 <button class="slop-btn slop-btn-ghost" :disabled="processing" @click="startStack">▶ Start</button>
                 <button class="slop-btn slop-btn-ghost" :disabled="processing" @click="restartStack">↻ Restart</button>
-                <button class="slop-btn slop-btn-ghost" :disabled="processing" @click="updateStack">⬆ Update</button>
+                <button class="slop-btn slop-btn-shiny" :disabled="processing" title="Pull the latest images and redeploy the stack" @click="updateStack">⬆ Update</button>
                 <button v-if="stack.status === RUNNING" class="slop-btn slop-btn-ghost" :disabled="processing" @click="stopStack">■ Stop</button>
                 <button class="btn btn-danger" :disabled="processing" @click="showDeleteDialog = true">Delete</button>
             </div>
@@ -55,29 +55,14 @@
             </div>
         </div>
 
-        <!-- Tabs -->
-        <div class="tab-row">
-            <button class="tab" :class="{ active: tab === 'compose' }" @click="tab = 'compose'">Compose</button>
-            <button
-                v-if="!isAdd && stack.isManagedByDockge"
-                class="tab"
-                :class="{ active: tab === 'containers' }"
-                @click="tab = 'containers'"
-            >
-                Containers
-            </button>
-            <button
-                v-if="!isAdd && stack.isManagedByDockge"
-                class="tab"
-                :class="{ active: tab === 'logs' }"
-                @click="tab = 'logs'"
-            >
-                Logs
-            </button>
-        </div>
+        <!-- Compose section -->
+        <section class="stack-section">
+            <div class="section-heading">
+                <span class="section-heading-icon">🗎</span>
+                <span class="section-heading-text mono">compose</span>
+                <span class="section-heading-line"></span>
+            </div>
 
-        <!-- Compose tab -->
-        <div v-show="tab === 'compose'">
             <!-- Progress terminal (kept mounted so it binds before an operation starts) -->
             <div v-show="progressVisible" class="panel" style="margin-bottom: 16px;">
                 <div class="section-title">Progress</div>
@@ -130,10 +115,15 @@
                     >
                         Deploy
                     </button>
-                    <button class="slop-btn slop-btn-ghost" :disabled="processing || !!yamlError || !dirty" @click="saveStack">
+                    <button
+                        class="slop-btn slop-btn-ghost"
+                        :disabled="processing || !!yamlError"
+                        title="Saves both files without deploying"
+                        @click="saveStack"
+                    >
                         Save
                     </button>
-                    <button class="slop-btn slop-btn-ghost" :disabled="processing || !!yamlError || !dirty" @click="discardStack">
+                    <button class="slop-btn slop-btn-ghost" :disabled="processing" @click="discardStack">
                         Discard
                     </button>
                 </template>
@@ -207,10 +197,16 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- Containers tab (compact view) -->
-        <div v-show="tab === 'containers'">
+        <!-- Containers section (compact view) -->
+        <section v-if="!isAdd" class="stack-section">
+            <div class="section-heading">
+                <span class="section-heading-icon">▤</span>
+                <span class="section-heading-text mono">containers</span>
+                <span class="section-heading-line"></span>
+                <button class="slop-btn slop-btn-ghost slop-btn-sm" @click="refreshContainers">↻</button>
+            </div>
             <div class="card">
                 <div v-if="Object.keys(serviceStatusList).length === 0" class="empty-state">
                     No containers found. Is the stack running?
@@ -240,7 +236,7 @@
                                     <button class="btn btn-small" :disabled="processing" @click="restartService(serviceName)">Restart</button>
                                 </template>
                                 <button class="btn btn-small" @click="openShell(serviceName)">Shell</button>
-                                <button class="btn btn-small" title="Filter stack logs by this service" @click="viewServiceLogs(serviceName)">Logs</button>
+                                <button class="btn btn-small" title="Filter the stack logs below by this service" @click="viewServiceLogs(serviceName)">Logs</button>
                             </div>
                         </div>
                     </div>
@@ -262,10 +258,15 @@
                     height="420px"
                 />
             </div>
-        </div>
+        </section>
 
-        <!-- Logs tab (mounted only once the stack is loaded, so the endpoint/terminal name is correct) -->
-        <div v-if="tab === 'logs' && !isAdd && stack.name && !loading && !notFound">
+        <!-- Logs section (mounted only once the stack is loaded, so the endpoint/terminal name is correct) -->
+        <section v-if="!isAdd && stack.name && !loading && !notFound" class="stack-section">
+            <div class="section-heading">
+                <span class="section-heading-icon">⌗</span>
+                <span class="section-heading-text mono">logs</span>
+                <span class="section-heading-line"></span>
+            </div>
             <LogPanel
                 :endpoint="endpoint"
                 :terminal-name="combinedTerminalName"
@@ -275,7 +276,7 @@
                 leave-on-unmount
                 height="560px"
             />
-        </div>
+        </section>
 
         <!-- Delete dialog -->
         <div v-if="showDeleteDialog" class="dialog-backdrop" @click.self="showDeleteDialog = false">
@@ -295,7 +296,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import CodeMirror from "vue-codemirror6";
 import { yaml as yamlLang } from "@codemirror/lang-yaml";
@@ -336,7 +337,6 @@ const processing = ref(false);
 
 const endpoint = ref<string>("");
 const newName = ref("");
-const tab = ref("compose");
 // Files are read-only until Edit is clicked (new stacks start in edit mode)
 const editMode = ref(!route.query.name);
 const logServiceFilter = ref("");
@@ -397,10 +397,13 @@ function containerTerminalName(serviceName : string) {
 
 let serviceStatusInterval : ReturnType<typeof setInterval> | null = null;
 
-watch(tab, (newTab) => {
-    if ((newTab === "containers") && !isAdd.value) {
+// Keep the container list fresh while a stack page is open
+watch(() => [ stack.name, isAdd.value ], ([ name, isAddNow ]) => {
+    if (name && !isAddNow) {
         loadServiceStatusList();
-        serviceStatusInterval = setInterval(loadServiceStatusList, 5000);
+        if (!serviceStatusInterval) {
+            serviceStatusInterval = setInterval(loadServiceStatusList, 5000);
+        }
     } else if (serviceStatusInterval) {
         clearInterval(serviceStatusInterval);
         serviceStatusInterval = null;
@@ -484,7 +487,6 @@ function stackStatusText() : string {
 
 function showProgress() {
     progressVisible.value = true;
-    tab.value = "compose";
 }
 
 // Re-sync the progress terminal's pty size once an operation is confirmed
@@ -495,7 +497,14 @@ function refitProgressTerminal() {
 
 function viewServiceLogs(serviceName : string) {
     logServiceFilter.value = serviceName;
-    tab.value = "logs";
+    // Scroll to the logs section below
+    nextTick(() => {
+        document.querySelector(".stack-section:last-of-type")?.scrollIntoView({ behavior: "smooth" });
+    });
+}
+
+function refreshContainers() {
+    loadServiceStatusList();
 }
 
 function deployStack() {
@@ -551,6 +560,8 @@ function saveStack() {
         if (res.ok) {
             savedYAML = stack.composeYAML;
             savedENV = stack.composeENV;
+            // Saved state is the new inspect baseline — leave edit mode
+            editMode.value = false;
         }
     });
 }
@@ -558,6 +569,7 @@ function saveStack() {
 function discardStack() {
     stack.composeYAML = savedYAML;
     stack.composeENV = savedENV;
+    editMode.value = false;
     toastSuccess("Changes discarded");
 }
 
@@ -736,6 +748,61 @@ onUnmounted(() => {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+}
+
+/* Page sections: clearly separated bands with a prominent heading */
+.stack-section {
+    margin-top: 34px;
+}
+
+.stack-section:first-of-type {
+    margin-top: 20px;
+}
+
+/* Section headings: icon chip + gradient label + rule line filling the row */
+.section-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.section-heading-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--accent-gradient);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+    box-shadow: 0 0 18px rgba(139, 92, 246, 0.45);
+}
+
+.section-heading-text {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    white-space: nowrap;
+}
+
+/* Rule line fills the remaining width, tying the heading to the content below */
+.section-heading-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0.45), rgba(148, 163, 184, 0.05));
+}
+
+.section-heading .slop-btn {
+    flex-shrink: 0;
 }
 
 /* Side-by-side editors (compose.yaml | .env) */
