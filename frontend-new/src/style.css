@@ -93,6 +93,17 @@ a:hover {
     align-items: center;
     gap: 10px;
     border-bottom: 1px solid var(--border);
+    text-decoration: none;
+    color: inherit;
+    transition: background 0.2s ease;
+}
+
+.sidebar-brand:hover {
+    background: var(--neutral-soft);
+}
+
+.sidebar-brand:hover .brand-dot {
+    box-shadow: 0 0 28px rgba(168, 85, 247, 0.75);
 }
 
 .brand-dot {
@@ -468,14 +479,6 @@ select.input {
     margin-top: 2px;
 }
 
-/* Tabs */
-.tab-row {
-    display: flex;
-    gap: 4px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 16px;
-}
-
 /* Segmented control (shared: sidebar view toggle + .env inspect toggle) */
 .segment-row {
     display: flex;
@@ -502,23 +505,6 @@ select.input {
 .segment.active {
     background: var(--accent-soft);
     color: var(--accent-hover);
-}
-
-.tab {
-    padding: 8px 16px;
-    border: none;
-    background: none;
-    color: var(--text-muted);
-    font-weight: 500;
-    font-size: 14px;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-}
-
-.tab.active {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
 }
 
 /* Terminal */
@@ -699,6 +685,70 @@ select.input {
 
 .slop-alert .slop-btn {
     flex-shrink: 0;
+}
+
+/* The boss's favorite: a shiny Update button with gradient, glow, and an animated light sweep */
+.slop-btn-shiny {
+    position: relative;
+    overflow: hidden;
+    background: var(--accent-gradient);
+    border-color: rgba(255, 215, 130, 0.65);
+    color: #fff;
+    box-shadow:
+        0 0 22px rgba(255, 200, 90, 0.35),
+        0 0 26px rgba(139, 92, 246, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.slop-btn-shiny::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.35) 50%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 0.7s ease;
+    pointer-events: none;
+}
+
+.slop-btn-shiny::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+    animation: shiny-sweep 2.6s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.slop-btn-shiny:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(255, 230, 160, 0.9);
+    box-shadow:
+        0 0 34px rgba(255, 205, 110, 0.55),
+        0 0 38px rgba(168, 85, 247, 0.6),
+        0 10px 24px -6px rgba(6, 182, 212, 0.4);
+}
+
+.slop-btn-shiny:hover:not(:disabled)::before {
+    transform: translateX(120%);
+}
+
+.slop-btn-shiny:disabled {
+    filter: saturate(0.4) brightness(0.75);
+}
+
+@keyframes shiny-sweep {
+    0% {
+        left: -60%;
+    }
+    55% {
+        left: 130%;
+    }
+    100% {
+        left: 130%;
+    }
 }
 
 /* Slopstrap stat-delta variants */
