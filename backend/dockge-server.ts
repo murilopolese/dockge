@@ -174,13 +174,13 @@ export class DockgeServer {
             }
         }
 
-        // Optional alternative frontend, served at /new (see frontend-new/)
+        // Optional alternative frontend, served at /next (see frontend-new/)
         try {
             this.newIndexHTML = fs.readFileSync("./frontend-new-dist/index.html").toString();
-            log.info("server", "Alternative frontend found, serving at /new");
+            log.info("server", "Alternative frontend found, serving at /next");
         } catch (e) {
-            // Not fatal: /new is only available if it was built via "npm run build:frontend-new"
-            log.info("server", "Alternative frontend (/new) is not built. Run 'npm run build:frontend-new' to enable it.");
+            // Not fatal: /next is only available if it was built via "npm run build:frontend-new"
+            log.info("server", "Alternative frontend (/next) is not built. Run 'npm run build:frontend-new' to enable it.");
         }
 
         // Create express
@@ -209,20 +209,20 @@ export class DockgeServer {
             enableBrotli: true,
         }));
 
-        // Static files of the alternative frontend at /new
+        // Static files of the alternative frontend at /next
         if (fs.existsSync("./frontend-new-dist")) {
-            this.app.use("/new", expressStaticGzip("frontend-new-dist", {
+            this.app.use("/next", expressStaticGzip("frontend-new-dist", {
                 enableBrotli: true,
             }));
         }
 
         // Universal Route Handler, must be at the end of all express routes.
         this.app.get("*", async (request, response) => {
-            if (request.path === "/new" || request.path.startsWith("/new/")) {
+            if (request.path === "/next" || request.path.startsWith("/next/")) {
                 if (this.newIndexHTML) {
                     response.send(this.newIndexHTML);
                 } else {
-                    response.status(404).send("Alternative frontend (/new) is not built. Run 'npm run build:frontend-new' to build it.");
+                    response.status(404).send("Alternative frontend (/next) is not built. Run 'npm run build:frontend-new' to build it.");
                 }
                 return;
             }
