@@ -22,6 +22,7 @@ FROM louislam/dockge:base AS release
 WORKDIR /app
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck
 COPY --from=build /app/node_modules /app/node_modules
+COPY --from=build /app/frontend-dist /app/frontend-dist
 COPY --chown=node:node  . .
 RUN mkdir ./data
 
