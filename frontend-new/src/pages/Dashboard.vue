@@ -29,41 +29,6 @@
             </div>
         </div>
 
-        <!-- Agentic alerts (at least 3, per the framework's holy checklist) -->
-        <div class="alerts-column">
-            <div v-if="exitedCount > 0" class="slop-alert slop-alert-warning slop-border-l-amber">
-                <div><strong>{{ exitedCount }}</strong> stack{{ exitedCount > 1 ? "s" : "" }} exited.</div>
-                <button class="slop-btn slop-btn-ghost slop-btn-sm" @click="toggleStatusFilter('exited')">Inspect</button>
-            </div>
-            <div v-if="offlineAgents > 0" class="slop-alert slop-alert-critical slop-border-l-pink">
-                <div><strong>{{ offlineAgents }}</strong> agent{{ offlineAgents > 1 ? "s" : "" }} offline.</div>
-            </div>
-            <!-- Prometheus configured: status alert with an inline editor to change the URL later -->
-            <div v-if="store.prometheusURL" class="slop-alert slop-alert-emerald slop-border-l-emerald prom-alert">
-                <div class="prom-alert-body">
-                    <div>Fleet telemetry streaming from <span class="mono">{{ store.prometheusURL }}</span>.</div>
-                    <div v-if="editingProm" class="prom-edit-row">
-                        <input
-                            v-model="promURLInput"
-                            type="text"
-                            class="input mono"
-                            placeholder="http://prometheus.footprints.vpn"
-                            @keyup.enter="savePromURL"
-                        />
-                        <button class="btn btn-primary btn-small" :disabled="savingProm || !promURLInput.trim()" @click="savePromURL">Save</button>
-                        <button class="btn btn-small" @click="editingProm = false">Cancel</button>
-                    </div>
-                </div>
-                <button
-                    class="slop-btn slop-btn-ghost slop-btn-sm"
-                    :title="'Change the Prometheus URL'"
-                    @click="startEditProm"
-                >
-                    Edit
-                </button>
-            </div>
-        </div>
-
         <!-- Agents Overview -->
         <div class="card agents-overview">
             <div class="agents-header">
@@ -96,10 +61,10 @@
             <!-- Configured but no node_exporter data -->
             <div v-else-if="!anyStats" class="prom-setup">
                 <div class="muted">
-                    No node_exporter data found at <span class="mono">{{ store.prometheusURL }}</span> — showing docker stats instead.
+                    Showing docker stats (no node_exporter data found at <span class="mono">{{ store.prometheusURL }}</span>).
                     <span v-if="store.promStatsError" class="form-error">{{ store.promStatsError }}</span>
                 </div>
-                <button class="btn btn-small" style="margin-top: 10px;" @click="editPromURL">Change URL</button>
+                <button class="btn btn-small" style="margin-top: 10px;" @click="startEditProm">Change URL</button>
             </div>
 
             <div class="agents-grid">
@@ -124,47 +89,70 @@
                         >up {{ agent.uptime }}</span>
                     </div>
 
-                    <template v-if="agent.stats">
-                        <!-- CPU -->
-                        <div class="stat-row">
-                            <div class="stat-label mono">CPU</div>
-                            <div class="stat-bar-track">
-                                <div class="stat-bar" :class="barClass(agent.cpuPercent)" :style="{ width: (agent.cpuPercent ?? 0) + '%' }"></div>
-                            </div>
-                            <div class="stat-value mono">{{ agent.cpuPercent !== null ? Math.round(agent.cpuPercent) + "%" : "—" }}</div>
+                    <!-- CPU -->
+                    <div class="stat-row">
+                        <div class="stat-label mono">CPU</div>
+                        <div class="stat-bar-track">
+                            <div class="stat-bar" :class="barClass(agent.cpuPercent)" :style="{ width: (agent.cpuPercent ?? 0) + '%' }"></div>
                         </div>
-                        <div class="stat-detail faint mono">
-                            {{ agent.cpuDetail }}
-                        </div>
+                        <div class="stat-value mono">{{ agent.cpuPercent !== null ? Math.round(agent.cpuPercent) + "%" : "—" }}</div>
+                    </div>
+                    <div class="stat-detail faint mono">
+                        {{ agent.cpuDetail }}
+                    </div>
 
-                        <!-- Memory -->
-                        <div class="stat-row">
-                            <div class="stat-label mono">Memory</div>
-                            <div class="stat-bar-track">
-                                <div class="stat-bar" :class="barClass(agent.memPercent)" :style="{ width: (agent.memPercent ?? 0) + '%' }"></div>
-                            </div>
-                            <div class="stat-value mono">{{ agent.memPercent !== null ? Math.round(agent.memPercent) + "%" : "—" }}</div>
+                    <!-- Memory -->
+                    <div class="stat-row">
+                        <div class="stat-label mono">Memory</div>
+                        <div class="stat-bar-track">
+                            <div class="stat-bar" :class="barClass(agent.memPercent)" :style="{ width: (agent.memPercent ?? 0) + '%' }"></div>
                         </div>
-                        <div class="stat-detail faint mono">
-                            {{ agent.memDetail }}
-                        </div>
+                        <div class="stat-value mono">{{ agent.memPercent !== null ? Math.round(agent.memPercent) + "%" : "—" }}</div>
+                    </div>
+                    <div class="stat-detail faint mono">
+                        {{ agent.memDetail }}
+                    </div>
 
-                        <!-- Disk (prometheus only) -->
-                        <div class="stat-row">
-                            <div class="stat-label mono">Disk /</div>
-                            <div class="stat-bar-track">
-                                <div class="stat-bar" :class="barClass(agent.diskPercent)" :style="{ width: (agent.diskPercent ?? 0) + '%' }"></div>
-                            </div>
-                            <div class="stat-value mono">{{ agent.diskPercent !== null ? Math.round(agent.diskPercent) + "%" : "—" }}</div>
+                    <!-- Disk (prometheus only) -->
+                    <div class="stat-row">
+                        <div class="stat-label mono">Disk /</div>
+                        <div class="stat-bar-track">
+                            <div class="stat-bar" :class="barClass(agent.diskPercent)" :style="{ width: (agent.diskPercent ?? 0) + '%' }"></div>
                         </div>
-                        <div class="stat-detail faint mono">
-                            {{ agent.diskDetail }}
-                        </div>
-                    </template>
-                    <div v-else class="stat-detail faint mono" style="padding: 10px 0;">
-                        {{ agent.online ? "No statistics available for this host." : "Agent offline." }}
+                        <div class="stat-value mono">{{ agent.diskPercent !== null ? Math.round(agent.diskPercent) + "%" : "—" }}</div>
+                    </div>
+                    <div v-if="agent.diskDetail" class="stat-detail faint mono">
+                        {{ agent.diskDetail }}
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Status alerts, below the agents overview -->
+        <div class="alerts-column">
+            <!-- Prometheus configured: status alert with an inline editor to change the URL later -->
+            <div v-if="store.prometheusURL" class="slop-alert slop-alert-emerald slop-border-l-emerald prom-alert">
+                <div class="prom-alert-body">
+                    <div>Fleet telemetry streaming from <span class="mono">{{ store.prometheusURL }}</span>.</div>
+                    <div v-if="editingProm" class="prom-edit-row">
+                        <input
+                            v-model="promURLInput"
+                            type="text"
+                            class="input mono"
+                            placeholder="http://prometheus.footprints.vpn"
+                            @keyup.enter="savePromURL"
+                        />
+                        <button class="btn btn-primary btn-small" :disabled="savingProm || !promURLInput.trim()" @click="savePromURL">Save</button>
+                        <button class="btn btn-small" @click="editingProm = false">Cancel</button>
+                    </div>
+                </div>
+                <button
+                    class="slop-btn slop-btn-ghost slop-btn-sm"
+                    :title="'Change the Prometheus URL'"
+                    @click="startEditProm"
+                >
+                    Edit
+                </button>
             </div>
         </div>
     </div>
@@ -204,11 +192,6 @@ const borderCycle = [
 
 const exitedCount = computed(() => allStacks.value.filter((s) => s.status === EXITED).length);
 
-const offlineAgents = computed(() => {
-    const endpoints = Object.keys(store.agentList).filter((e) => e);
-    return endpoints.filter((endpoint) => store.agentStatusList[endpoint] !== "online").length;
-});
-
 const tiles = computed(() => {
     const list = allStacks.value;
     const running = list.filter((s) => s.status === RUNNING).length;
@@ -243,7 +226,7 @@ const tiles = computed(() => {
         {
             key: "inactive",
             label: "Inactive",
-            icon: "💎",
+            icon: "😴",
             count: inactive,
             filterKey: "inactive",
             borderClass: "slop-border-l-indigo",
@@ -544,11 +527,6 @@ function toggleStatusFilter(key : string) {
     store.ui.statusFilter = (store.ui.statusFilter === key) ? "all" : key;
 }
 
-function editPromURL() {
-    promURLInput.value = store.prometheusURL;
-    editingProm.value = true;
-}
-
 async function savePromURL() {
     const url = promURLInput.value.trim();
     savingProm.value = true;
@@ -629,8 +607,9 @@ async function savePromURL() {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-bottom: 22px;
-    max-width: 720px;
+    margin-top: 22px;
+    margin-bottom: 8px;
+    width: 100%;
 }
 
 .agents-overview {
