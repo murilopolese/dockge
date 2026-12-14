@@ -9,7 +9,6 @@ tmp
 
 # Docker extra
 docker
-frontend-new
 .editorconfig
 .eslintrc.cjs
 .git

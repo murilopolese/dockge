@@ -12,8 +12,9 @@ COPY --chown=node:node  ./package.json ./package.json
 COPY --chown=node:node  ./package-lock.json ./package-lock.json
 RUN npm ci
 COPY --chown=node:node  ./frontend ./frontend
+COPY --chown=node:node  ./frontend-new ./frontend-new
 COPY --chown=node:node  ./common ./common
-RUN npm run build:frontend
+RUN npm run build:frontend && npm run build:frontend-new
 
 ############################################
 # ⭐ Main Image
