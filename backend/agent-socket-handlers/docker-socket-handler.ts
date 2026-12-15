@@ -267,6 +267,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
                 try {
                     const res = await childProcessAsync.spawn("docker", [ "compose", "ls", "--all", "--format", "json" ], {
                         encoding: "utf-8",
+                        maxBuffer: 10 * 1024 * 1024,
                     });
 
                     if (res.stdout) {

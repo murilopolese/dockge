@@ -95,6 +95,7 @@ export class Stack {
         let res = await childProcessAsync.spawn("docker", this.getComposeOptions("ps", "--format", "json"), {
             cwd: this.composeCwd,
             encoding: "utf-8",
+            maxBuffer: 10 * 1024 * 1024,
         });
         if (!res.stdout) {
             return {};
@@ -334,6 +335,7 @@ export class Stack {
         // Get status from docker compose ls
         let res = await childProcessAsync.spawn("docker", [ "compose", "ls", "--all", "--format", "json" ], {
             encoding: "utf-8",
+            maxBuffer: 10 * 1024 * 1024,
         });
 
         if (!res.stdout) {
@@ -379,6 +381,7 @@ export class Stack {
 
         let res = await childProcessAsync.spawn("docker", [ "compose", "ls", "--all", "--format", "json" ], {
             encoding: "utf-8",
+            maxBuffer: 10 * 1024 * 1024,
         });
 
         if (!res.stdout) {
@@ -565,6 +568,10 @@ export class Stack {
             let res = await childProcessAsync.spawn("docker", this.getComposeOptions("ps", "--format", "json"), {
                 cwd: this.composeCwd,
                 encoding: "utf-8",
+                // promisify-child-process defaults to 200 KB, which truncates the
+                // JSON output of stacks with many containers and silently drops
+                // every container group beyond the limit
+                maxBuffer: 10 * 1024 * 1024,
             });
 
             if (!res.stdout) {

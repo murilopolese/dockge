@@ -621,6 +621,7 @@ export class DockgeServer {
     async getDockerNetworkList() : Promise<string[]> {
         let res = await childProcessAsync.spawn("docker", [ "network", "ls", "--format", "{{.Name}}" ], {
             encoding: "utf-8",
+            maxBuffer: 10 * 1024 * 1024,
         });
 
         if (!res.stdout) {
@@ -645,6 +646,7 @@ export class DockgeServer {
         try {
             let res = await childProcessAsync.spawn("docker", [ "stats", "--format", "json", "--no-stream" ], {
                 encoding: "utf-8",
+                maxBuffer: 10 * 1024 * 1024,
             });
 
             if (!res.stdout) {
