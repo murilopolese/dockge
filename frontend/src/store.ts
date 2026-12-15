@@ -50,7 +50,7 @@ export type Res = {
     [key: string]: unknown;
 };
 
-interface ServiceStatus {
+export interface ServiceStatus {
     status: string;
     name: string;
     image?: string;

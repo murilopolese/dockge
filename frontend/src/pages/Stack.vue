@@ -314,6 +314,7 @@ import {
     toastRes,
     toastSuccess,
     type Res,
+    type ServiceStatus,
     type ServiceStatusList,
     type StackFull,
 } from "../store";
@@ -449,7 +450,29 @@ function loadServiceStatusList() {
     emitAgent(endpoint.value, "serviceStatusList", stack.name, (res : Res) => {
         if (res.ok && res.serviceStatusList) {
             Object.keys(serviceStatusList).forEach((key) => delete serviceStatusList[key]);
-            Object.assign(serviceStatusList, res.serviceStatusList as ServiceStatusList);
+            const raw = res.serviceStatusList as Record<string, unknown>;
+
+            // Older agents (dockge <= 1.4.x) answer with a different shape:
+            // service name -> status string, or service name -> { state, ports }.
+            // Assigning those as-is would make the template iterate a string
+            // character by character, rendering one empty row per character.
+            for (const [ serviceName, value ] of Object.entries(raw)) {
+                if (Array.isArray(value)) {
+                    serviceStatusList[serviceName] = value as ServiceStatus[];
+                } else if (typeof value === "string") {
+                    serviceStatusList[serviceName] = [{
+                        name: serviceName,
+                        status: value,
+                    }];
+                } else if (value && typeof value === "object" && typeof (value as { state? : unknown }).state === "string") {
+                    const legacy = value as { state : string, ports? : string[] };
+                    serviceStatusList[serviceName] = [{
+                        name: serviceName,
+                        status: legacy.state,
+                        ports: legacy.ports,
+                    }];
+                }
+            }
         }
     });
 }
