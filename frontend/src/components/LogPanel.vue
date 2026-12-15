@@ -36,7 +36,7 @@
                 </div>
                 <div ref="fsBody" class="log-body log-body-grow" @scroll="onScroll">
                     <div v-for="(line, index) in visibleLines" :key="index" class="log-line">
-                        <span v-if="line.service" class="log-svc" :class="serviceClass(line.service)">{{ line.service }}</span>
+                        <span v-if="lineService(line.service)" class="log-svc" :class="serviceClass(lineService(line.service))">{{ lineService(line.service) }}</span>
                         <span class="log-text" v-html="highlight(line.text)"></span>
                     </div>
                     <div v-if="totalLines === 0" class="log-empty faint">Waiting for logs...</div>
@@ -63,7 +63,7 @@
             </div>
             <div ref="body" class="log-body" :style="{ height: currentHeight }" @scroll="onScroll">
                 <div v-for="(line, index) in visibleLines" :key="index" class="log-line">
-                    <span v-if="line.service" class="log-svc" :class="serviceClass(line.service)">{{ line.service }}</span>
+                    <span v-if="lineService(line.service)" class="log-svc" :class="serviceClass(lineService(line.service))">{{ lineService(line.service) }}</span>
                     <span class="log-text" v-html="highlight(line.text)"></span>
                 </div>
                 <div v-if="totalLines === 0" class="log-empty faint">Waiting for logs...</div>
@@ -95,6 +95,8 @@ const props = defineProps<{
 }>();
 
 interface LogLine {
+    // Raw log prefix as emitted by docker compose logs (container name or
+    // "service-<index>"); resolved against props.services at display/filter time
     service : string;
     text : string;
 }
@@ -115,12 +117,13 @@ const fsBody = ref<HTMLDivElement | null>(null);
 // and terminalWrite chunks arrive continuously while the panel is open.
 const lines = ref<LogLine[]>([]);
 let pendingChunk = "";
+let lastService = "";
 let stickBottom = true;
 
 const filteredLines = computed(() => {
     const keyword = search.value.toLowerCase();
     return lines.value.filter((line) => {
-        if (serviceFilter.value && line.service !== serviceFilter.value) {
+        if (serviceFilter.value && lineService(line.service) !== serviceFilter.value) {
             return false;
         }
         if (keyword && !line.text.toLowerCase().includes(keyword)) {
@@ -150,9 +153,12 @@ const prefixRegex = /^([A-Za-z0-9._-]+?)(?:-\d+)?\s{2,}\|\s?/;
 //   - "service-<index>"      (docker compose v2 default)
 //   - "<project>_<service>"  (project-scoped container name)
 //   - "<container_name>"     (service with a custom container_name, e.g. "outline-web")
-function normalizeService(prefix : string) : string {
+//
+// Resolved lazily against props.services so lines parsed before the service list
+// arrives (the --tail history) normalize correctly once it does.
+function lineService(prefix : string) : string {
     // "service-<index>" from docker compose v2
-    let name = prefix.replace(/-\d+$/, "");
+    const name = prefix.replace(/-\d+$/, "");
 
     if (props.services?.length) {
         if (props.services.includes(name)) {
@@ -188,10 +194,9 @@ function appendChunk(data : string) {
     const parts = pendingChunk.split(/\r?\n/);
     pendingChunk = parts.pop() ?? "";
 
-    let lastService = "";
     for (const raw of parts) {
         const match = raw.match(prefixRegex);
-        const service = match ? normalizeService(match[1]) : lastService;
+        const service = match ? match[1] : lastService;
         const text = match ? raw.slice(match[0].length) : raw;
         lastService = service;
 

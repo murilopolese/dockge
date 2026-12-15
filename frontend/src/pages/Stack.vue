@@ -22,18 +22,15 @@
                 </div>
                 <h2 class="stack-title">
                     <span v-if="isAdd" class="slop-text-gradient">New</span>
-                    <template v-else>
-                        <StatusPill :status="stack.status" />
-                        <span class="slop-text-gradient mono">{{ stack.name }}</span>
-                    </template>
+                    <span v-else class="slop-text-gradient mono">{{ stack.name }}</span>
                     <span class="slop-serif-emphasis slop-text-gradient-hot">stack</span>
                     <span v-if="!isAdd && stack.endpoint" class="endpoint-badge">{{ endpointDisplayName(stack.endpoint) }}</span>
                 </h2>
                 <div v-if="!isAdd && stack.isManagedByDockge" class="muted" style="font-size: 13px; margin-top: 4px;">
-                    {{ stack.composeFileName }} on {{ stack.primaryHostname }}
+                    running on {{ stack.primaryHostname }}
                 </div>
                 <div v-if="!isAdd && !stack.isManagedByDockge" class="muted" style="font-size: 13px; margin-top: 4px;">
-                    external compose project{{ stack.composeFileName ? " · " + stack.composeFileName : "" }} on {{ stack.primaryHostname }}
+                    external compose project running on {{ stack.primaryHostname }}
                 </div>
             </div>
 
@@ -304,7 +301,6 @@ import { python } from "@codemirror/lang-python";
 import { dracula as editorTheme } from "thememirror";
 import { lineNumbers } from "@codemirror/view";
 import { parse as yamlParse } from "yaml";
-import StatusPill from "../components/StatusPill.vue";
 import TerminalPanel from "../components/TerminalPanel.vue";
 import LogPanel from "../components/LogPanel.vue";
 import {
