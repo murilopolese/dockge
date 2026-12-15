@@ -145,20 +145,35 @@ const ansiRegex = /[\u001b\u009b][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[-a-zA-Z\d/#
 // docker compose logs prefix: "service-1  | message" or "service  | message"
 const prefixRegex = /^([A-Za-z0-9._-]+?)(?:-\d+)?\s{2,}\|\s?/;
 
-// Map a parsed log prefix (which can be a full container name like "footprints_api_redis-1")
-// to the plain compose service name used by the filter dropdown ("redis").
+// Map a parsed log prefix to the plain compose service name used by the filter
+// dropdown. The prefix can be:
+//   - "service-<index>"      (docker compose v2 default)
+//   - "<project>_<service>"  (project-scoped container name)
+//   - "<container_name>"     (service with a custom container_name, e.g. "outline-web")
 function normalizeService(prefix : string) : string {
     // "service-<index>" from docker compose v2
     let name = prefix.replace(/-\d+$/, "");
 
     if (props.services?.length) {
-        // Container name form: "<project>_<service>" or "<project>-<service>";
-        // strip the project part when the remainder is a known service
+        if (props.services.includes(name)) {
+            return name;
+        }
+
+        // Custom container_name derived from the service name:
+        // "outline-web" for service "outline" (longest name first to avoid partial matches)
+        const sorted = [ ...props.services ].sort((a, b) => b.length - a.length);
+        for (const svc of sorted) {
+            if (name.startsWith(svc + "-") || name.startsWith(svc + "_")) {
+                return svc;
+            }
+        }
+
+        // Project-scoped container name: strip "<project>_" / "<project>-"
+        // when the remainder is a known service
         for (const sep of [ "_", "-" ]) {
             const idx = name.lastIndexOf(sep);
             if (idx > 0 && props.services.includes(name.slice(idx + 1))) {
-                name = name.slice(idx + 1);
-                break;
+                return name.slice(idx + 1);
             }
         }
     }

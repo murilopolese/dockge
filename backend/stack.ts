@@ -400,16 +400,21 @@ export class Stack {
     /**
      * Convert the status string from `docker compose ls` to the status number
      * Input Example: "exited(1), running(1)"
+     * Compose reports one "<state>(<count>)" part per container state, joined by
+     * ", " and sorted alphabetically (e.g. "exited(1), running(2)", "paused(1)",
+     * "restarting(2)"). Only recognizing "created"/"running"/"exited" prefixes
+     * mapped restart-loop and paused stacks to UNKNOWN even while they were alive.
      * @param status
      */
     static statusConvert(status : string) : number {
         if (status.startsWith("created")) {
             return CREATED_STACK;
-        } else if (status.includes("exited")) {
+        } else if (status.includes("exited") || status.includes("dead")) {
             // If one of the service is exited, we consider the stack is exited
             return EXITED;
-        } else if (status.startsWith("running")) {
-            // If there is no exited services, there should be only running services
+        } else if (status.includes("running") || status.includes("restarting") || status.includes("paused") || status.includes("removing")) {
+            // Containers still exist and are alive: running normally, in a restart
+            // loop, paused, or being recreated. None of those mean the stack stopped.
             return RUNNING;
         } else {
             return UNKNOWN;
