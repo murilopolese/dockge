@@ -38,7 +38,7 @@
                 <button class="slop-btn slop-btn-ghost" :disabled="processing" @click="startStack">▶ Start</button>
                 <button class="slop-btn slop-btn-ghost" :disabled="processing" @click="restartStack">↻ Restart</button>
                 <button class="slop-btn slop-btn-shiny" :disabled="processing" title="Pull the latest images and redeploy the stack" @click="updateStack">⬆ Update</button>
-                <button v-if="stack.status === RUNNING" class="slop-btn slop-btn-ghost" :disabled="processing" @click="stopStack">■ Stop</button>
+                <button v-if="(liveStack?.status ?? stack.status) === RUNNING" class="slop-btn slop-btn-ghost" :disabled="processing" @click="stopStack">■ Stop</button>
                 <button class="btn btn-danger" :disabled="processing" @click="showDeleteDialog = true">Delete</button>
             </div>
         </div>
@@ -306,6 +306,7 @@ import LogPanel from "../components/LogPanel.vue";
 import {
     emitAgent,
     endpointDisplayName,
+    getCompleteStackList,
     store,
     toastRes,
     toastSuccess,
@@ -313,6 +314,7 @@ import {
     type ServiceStatus,
     type ServiceStatusList,
     type StackFull,
+    type StackSimple,
 } from "../store";
 import { RUNNING, EXITED } from "../../../common/util-common";
 
@@ -359,6 +361,13 @@ const progressTerminal = ref<{ refit : () => void } | null>(null);
 const serviceStatusList = reactive<ServiceStatusList>({});
 
 const dirty = computed(() => stack.composeYAML !== savedYAML || stack.composeENV !== savedENV);
+
+// The status pill above the title shows the same status as the tree view:
+// bind to the live stack list the sidebar reads, refreshed by the server's
+// periodic stackList pushes. The getStack response is only a fallback.
+const liveStack = computed<StackSimple | undefined>(() => {
+    return getCompleteStackList()[stack.name + "_" + (stack.endpoint || endpoint.value)];
+});
 
 const newNameError = computed(() => {
     if (!newName.value) {
@@ -485,20 +494,22 @@ function containerDotClass(status : string) : string {
 }
 
 function stackDotClass() : string {
-    if (stack.status === RUNNING) {
+    const status = liveStack.value?.status ?? stack.status;
+    if (status === RUNNING) {
         return "slop-dot-green";
     }
-    if (stack.status === EXITED) {
+    if (status === EXITED) {
         return "slop-dot-red";
     }
     return "slop-dot-amber";
 }
 
 function stackStatusText() : string {
-    if (stack.status === RUNNING) {
+    const status = liveStack.value?.status ?? stack.status;
+    if (status === RUNNING) {
         return "Running";
     }
-    if (stack.status === EXITED) {
+    if (status === EXITED) {
         return "Exited";
     }
     return "Inactive";
