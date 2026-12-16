@@ -515,14 +515,22 @@ function publicPortUrl(port : string) : string | null {
     if (port.includes("/udp")) {
         return null;
     }
-    const match = port.match(/^\[?([^\]:]+)\]?:(\d+)->/);
+    const match = port.match(/^\[?([^\]:]+)\]?:\d+->/);
     if (!match) {
         return null;
     }
+    const published = port.match(/:(\d+)->/)?.[1];
+    if (!published) {
+        return null;
+    }
     const host = match[1];
-    const published = match[2];
+    // Wildcard bindings live on the host running the containers (the stack's
+    // agent), not on the machine the browser happens to be on
     if (!host || host === "0.0.0.0" || host === "::" || host === "[::]") {
-        return `http://${location.hostname}:${published}`;
+        const stackHost = stack.primaryHostname && stack.primaryHostname !== "localhost" ?
+            stack.primaryHostname :
+            location.hostname;
+        return `http://${stackHost}:${published}`;
     }
     return `http://${host}:${published}`;
 }
