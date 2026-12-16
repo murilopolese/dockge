@@ -52,10 +52,27 @@
                 <div class="agent-row-main">
                     <span class="slop-dot" :class="store.connected ? 'slop-dot-green' : 'slop-dot-red'"></span>
                     <div class="agent-row-info">
-                        <div class="agent-row-name">This instance</div>
+                        <div class="agent-row-name">{{ store.agentList[""]?.name || "This instance" }}</div>
                         <div class="agent-row-sub faint mono">{{ localEndpoint }}</div>
                     </div>
                     <span class="pill pill-inactive">current</span>
+                    <span style="flex: 1;"></span>
+                    <button class="btn btn-small" @click="startEditSelf">Edit name</button>
+                </div>
+
+                <!-- Edit name (local instance) -->
+                <div v-if="editingSelf" class="agent-inline-form">
+                    <input
+                        v-model="editSelfName"
+                        type="text"
+                        class="input"
+                        placeholder="New friendly name"
+                        @keyup.enter="saveEditSelf"
+                    />
+                    <button class="btn btn-primary btn-small" :disabled="savingSelf" @click="saveEditSelf">
+                        {{ savingSelf ? "Saving..." : "Save" }}
+                    </button>
+                    <button class="btn btn-small" @click="editingSelf = false">Cancel</button>
                 </div>
             </div>
 
@@ -142,6 +159,10 @@ const editingEndpoint = ref<string | null>(null);
 const editName = ref("");
 const savingEdit = ref(false);
 
+const editingSelf = ref(false);
+const editSelfName = ref("");
+const savingSelf = ref(false);
+
 const removingEndpoint = ref<string | null>(null);
 const removing = ref(false);
 
@@ -206,6 +227,7 @@ function addAgent() {
 
 function startEdit(endpoint : string) {
     editingEndpoint.value = endpoint;
+    editingSelf.value = false;
     removingEndpoint.value = null;
     editName.value = store.agentList[endpoint]?.name || "";
 }
@@ -227,9 +249,32 @@ function saveEdit() {
     });
 }
 
+function startEditSelf() {
+    editingSelf.value = true;
+    editingEndpoint.value = null;
+    removingEndpoint.value = null;
+    editSelfName.value = store.agentList[""]?.name || "";
+}
+
+function saveEditSelf() {
+    if (savingSelf.value) {
+        return;
+    }
+    savingSelf.value = true;
+
+    emit("updateSelfAgent", editSelfName.value.trim(), (res : Res) => {
+        savingSelf.value = false;
+        toastRes(res, "Instance updated");
+        if (res.ok) {
+            editingSelf.value = false;
+        }
+    });
+}
+
 function startRemove(endpoint : string) {
     removingEndpoint.value = endpoint;
     editingEndpoint.value = null;
+    editingSelf.value = false;
 }
 
 function confirmRemove() {

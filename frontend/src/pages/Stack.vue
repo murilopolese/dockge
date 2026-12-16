@@ -89,7 +89,7 @@
                 <div class="form-field">
                     <label class="form-label" for="stackEndpoint">Endpoint</label>
                     <select id="stackEndpoint" v-model="endpoint" class="input">
-                        <option value="">This instance</option>
+                        <option value="">{{ store.agentList[""]?.name || "This instance" }}</option>
                         <option
                             v-for="(agent, agentEndpoint) in store.agentList"
                             :key="agentEndpoint"

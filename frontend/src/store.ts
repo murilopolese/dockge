@@ -464,7 +464,7 @@ export function getCompleteStackList() : Record<string, StackSimple> {
  */
 export function endpointDisplayName(endpoint : string) : string {
     if (!endpoint) {
-        return "";
+        return store.agentList[""]?.name || "";
     }
     const agent = store.agentList[endpoint];
     if (agent && agent.name) {

@@ -88,5 +88,31 @@ export class ManageAgentSocketHandler extends SocketHandler {
                 callbackError(e, callback);
             }
         });
+
+        // updateSelfAgent - rename this (local) instance
+        socket.on("updateSelfAgent", async (updatedName : unknown, callback : unknown) => {
+            try {
+                log.debug("manage-agent-socket-handler", "updateSelfAgent");
+                checkLogin(socket);
+
+                if (typeof(updatedName) !== "string") {
+                    throw new Error("Name must be a string");
+                }
+
+                let manager = socket.instanceManager;
+                await manager.updateSelfName(updatedName.trim());
+
+                server.disconnectAllSocketClients(undefined, socket.id);
+                manager.sendAgentList();
+
+                callbackResult({
+                    ok: true,
+                    msg: "agentUpdatedSuccessfully",
+                    msgi18n: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
     }
 }

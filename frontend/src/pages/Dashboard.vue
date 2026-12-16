@@ -78,7 +78,7 @@
                     <div class="agent-card-header">
                         <span class="slop-dot" :class="agent.online ? 'slop-dot-green' : 'slop-dot-red'"></span>
                         <div>
-                            <div class="agent-name mono">{{ agent.host || agent.label }}</div>
+                            <div class="agent-name mono">{{ agent.label }}</div>
                             <div class="agent-sub faint mono">{{ agent.subtitle }}</div>
                         </div>
                         <span style="flex: 1;"></span>
@@ -389,10 +389,10 @@ const agents = computed<AgentCard[]>(() => {
         seen.add(endpoint);
 
         const online = store.agentStatusList[endpoint] !== "offline";
-        const agentName = endpoint ? (store.agentList[endpoint]?.name || "") : "";
+        const agentName = endpointDisplayName(endpoint);
         const host = endpoint ? endpointHost(endpoint) : localHost();
         const port = endpoint ? endpoint.substring(endpoint.lastIndexOf(":") + 1) : "5001";
-        const label = endpointDisplayName(endpoint);
+        const label = agentName || host;
 
         const statsKey = promStatsKeyFor(endpoint);
         const stats = statsKey ? store.promStats[statsKey] : null;
@@ -427,7 +427,7 @@ const agents = computed<AgentCard[]>(() => {
             key: endpoint,
             host,
             label,
-            subtitle: (agentName ? agentName + " " : "") + "· :" + port,
+            subtitle: (host ? host + " " : "") + "· :" + port,
             online,
             statusText,
             uptime: formatUptime(stats?.uptimeSeconds ?? null),

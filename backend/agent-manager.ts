@@ -6,6 +6,7 @@ import { isDev, LooseObject, sleep } from "../common/util-common";
 import semver from "semver";
 import { R } from "redbean-node";
 import dayjs, { Dayjs } from "dayjs";
+import { Settings } from "./settings";
 
 /**
  * Dockge Instance Manager
@@ -123,6 +124,14 @@ export class AgentManager {
         } else {
             throw new Error("Agent not found");
         }
+    }
+
+    /**
+     * Update the friendly name of this (local) instance
+     * @param updatedName New friendly name
+     */
+    async updateSelfName(updatedName: string) {
+        await Settings.set("instanceName", updatedName);
     }
 
     connect(url : string, username : string, password : string) {
@@ -293,11 +302,21 @@ export class AgentManager {
         let result : Record<string, LooseObject> = {};
 
         // Myself
+        let selfName = "";
+        try {
+            const name = await Settings.get("instanceName");
+            if (typeof(name) === "string") {
+                selfName = name;
+            }
+        } catch (e) {
+            // Setting may not exist yet
+        }
+
         result[""] = {
             url: "",
             username: "",
             endpoint: "",
-            name: "",
+            name: selfName,
             updatedName: "",
         };
 

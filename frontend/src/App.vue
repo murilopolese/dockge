@@ -152,6 +152,8 @@ import { computed, nextTick, watch, watchEffect, onMounted, onUnmounted } from "
 import { useRoute, useRouter } from "vue-router";
 import Toasts from "./components/Toasts.vue";
 import {
+    endpointDisplayName,
+    endpointHost,
     logout,
     store,
     startPolling,
@@ -219,6 +221,22 @@ const localLabel = computed(() => {
     return host ? host + ":5001" : "This instance";
 });
 
+/**
+ * Sidebar tree group label: "Friendly name (host)" when the endpoint has a name,
+ * otherwise just the endpoint. The local instance falls back to its own address.
+ */
+function groupLabel(key : string) : string {
+    const name = endpointDisplayName(key);
+    if (!key) {
+        if (name) {
+            return `${name} (${localLabel.value})`;
+        }
+        return localLabel.value;
+    }
+    const host = endpointHost(key);
+    return name !== key ? `${name} (${host})` : key;
+}
+
 const groups = computed(() => {
     // Group key: endpoint ("" = local instance)
     const map : Record<string, StackSimple[]> = {};
@@ -256,7 +274,7 @@ const groupedStacks = computed(() => {
         const stacks = groups.value[key];
         result.push({
             key,
-            label: key || localLabel.value,
+            label: groupLabel(key),
             stacks,
             runningCount: stacks.filter((s) => s.status === RUNNING).length,
             exitedCount: stacks.filter((s) => s.status === EXITED).length,
@@ -515,7 +533,7 @@ function logoutNow() {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 130px;
+    max-width: 180px;
 }
 
 .tree-count {
