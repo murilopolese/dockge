@@ -221,7 +221,19 @@
                                 <div class="container-name mono">{{ container.name }}</div>
                                 <div class="container-meta faint mono">
                                     <span v-if="container.image">{{ container.image }}</span>
-                                    <span v-if="container.ports && container.ports.length">{{ container.ports.join(" · ") }}</span>
+                                    <template v-if="container.ports && container.ports.length">
+                                        <template v-for="(port, portIndex) in container.ports" :key="portIndex">
+                                            <a
+                                                v-if="publicPortUrl(port)"
+                                                class="port-link"
+                                                :href="publicPortUrl(port)"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                title="Open this published port"
+                                            >{{ port }}</a>
+                                            <span v-else>{{ port }}</span>
+                                        </template>
+                                    </template>
                                     <span v-if="!container.image && !(container.ports && container.ports.length)">no image/port info</span>
                                 </div>
                             </div>
@@ -491,6 +503,28 @@ function containerDotClass(status : string) : string {
         return "dot-bad";
     }
     return "dot-neutral";
+}
+
+/**
+ * Build an openable URL for a published port string like
+ * "0.0.0.0:8080->80/tcp", "[::]:80->80/tcp" or "0.0.0.0:5432->5432/tcp".
+ * Returns null for internal-only ports or non-HTTP protocols (udp etc.),
+ * which have no meaningful page to open in the browser.
+ */
+function publicPortUrl(port : string) : string | null {
+    if (port.includes("/udp")) {
+        return null;
+    }
+    const match = port.match(/^\[?([^\]:]+)\]?:(\d+)->/);
+    if (!match) {
+        return null;
+    }
+    const host = match[1];
+    const published = match[2];
+    if (!host || host === "0.0.0.0" || host === "::" || host === "[::]") {
+        return `http://${location.hostname}:${published}`;
+    }
+    return `http://${host}:${published}`;
 }
 
 function stackDotClass() : string {
@@ -908,6 +942,16 @@ onUnmounted(() => {
     gap: 10px;
     overflow: hidden;
     flex-wrap: wrap;
+}
+
+.container-meta .port-link {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--accent);
+}
+
+.container-meta .port-link:hover {
+    text-decoration: underline;
 }
 
 .container-status {
