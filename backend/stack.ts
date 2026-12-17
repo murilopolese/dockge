@@ -585,19 +585,39 @@ export class Stack {
 
             let lines = res.stdout?.toString().split("\n");
 
+            // Older compose CLIs (< v2.21.0) don't emit `Image` in ps JSON output
+            // and report ports as a `Ports` string instead of the `Publishers`
+            // array, so fall back to the compose YAML image and the legacy string
+            let serviceImages : Map<string, string> = new Map();
+            try {
+                let parsed = yaml.parse(this.composeYAML);
+                if (parsed && typeof parsed === "object" && parsed.services && typeof parsed.services === "object") {
+                    for (let [ serviceName, service ] of Object.entries(parsed.services as Record<string, unknown>)) {
+                        if (service && typeof service === "object" && typeof (service as { image? : unknown }).image === "string") {
+                            serviceImages.set(serviceName, (service as { image : string }).image);
+                        }
+                    }
+                }
+            } catch (e) {
+                // Unparsable YAML: no image fallback available
+            }
+
             const addLine = (obj: {
                 Service: string,
                 State: string,
                 Name: string,
                 Health: string,
                 Image?: string,
+                Ports?: string,
                 Publishers?: unknown,
             }) => {
                 if (!statusList.has(obj.Service)) {
                     statusList.set(obj.Service, []);
                 }
 
-                // Extract published ports from docker compose ps output
+                // Extract published ports from docker compose ps output.
+                // New compose emits `Publishers`; compose < v2.21.0 emits a
+                // `Ports` string like "0.0.0.0:8080->80/tcp, 3000/tcp" instead.
                 let ports : string[] = [];
                 if (obj.Publishers) {
                     if (Array.isArray(obj.Publishers)) {
@@ -612,12 +632,14 @@ export class Stack {
                             }
                         }
                     }
+                } else if (typeof obj.Ports === "string" && obj.Ports.length > 0) {
+                    ports = obj.Ports.split(/,\s*/).map(port => port.trim()).filter(port => port.length > 0);
                 }
 
                 statusList.get(obj.Service)?.push({
                     status: obj.Health || obj.State,
                     name: obj.Name,
-                    image: obj.Image || "",
+                    image: obj.Image || serviceImages.get(obj.Service) || "",
                     ports,
                 });
             };

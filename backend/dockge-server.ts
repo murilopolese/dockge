@@ -429,17 +429,30 @@ export class DockgeServer {
         let versionProperty;
         let latestVersionProperty;
         let isContainer;
+        let composeVersionProperty;
 
         if (!hideVersion) {
             versionProperty = packageJSON.version;
             latestVersionProperty = checkVersion.latestVersion;
             isContainer = (process.env.DOCKGE_IS_CONTAINER === "1");
+
+            // Diagnostic: ps JSON output fields differ across compose CLI versions
+            try {
+                const res = await childProcessAsync.spawn("docker", [ "compose", "version", "--short" ], {
+                    encoding: "utf-8",
+                    maxBuffer: 10 * 1024 * 1024,
+                });
+                composeVersionProperty = res.stdout?.toString().trim();
+            } catch (e) {
+                composeVersionProperty = "";
+            }
         }
 
         socket.emit("info", {
             version: versionProperty,
             latestVersion: latestVersionProperty,
             isContainer,
+            composeVersion: composeVersionProperty,
             primaryHostname: await Settings.get("primaryHostname"),
             //serverTimezone: await this.getTimezone(),
             //serverTimezoneOffset: this.getTimezoneOffset(),

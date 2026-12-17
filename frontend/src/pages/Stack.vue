@@ -473,20 +473,54 @@ function loadServiceStatusList() {
             // service name -> status string, or service name -> { state, ports }.
             // Assigning those as-is would make the template iterate a string
             // character by character, rendering one empty row per character.
+            // Stock dockge agents (1.5.x) return the current array shape but with
+            // rows lacking image/ports ({ status, name } only); fill those from
+            // the stack's compose YAML, which the agent already ships in getStack.
+            let yamlImages : Map<string, string> = new Map();
+            let yamlPorts : Map<string, string[]> = new Map();
+            try {
+                const parsed = yamlParse(stack.composeYAML) as { services? : Record<string, { image? : unknown, ports? : unknown }> };
+                if (parsed && typeof parsed.services === "object" && parsed.services) {
+                    for (const [ serviceName, service ] of Object.entries(parsed.services)) {
+                        if (service && typeof service.image === "string") {
+                            yamlImages.set(serviceName, service.image);
+                        }
+                        if (Array.isArray(service.ports)) {
+                            const ports = service.ports
+                                .filter(p => typeof p === "string" || typeof p === "number")
+                                .map(p => String(p));
+                            if (ports.length > 0) {
+                                yamlPorts.set(serviceName, ports);
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                // Compose YAML unparsable: enrichment unavailable
+            }
+
             for (const [ serviceName, value ] of Object.entries(raw)) {
                 if (Array.isArray(value)) {
-                    serviceStatusList[serviceName] = value as ServiceStatus[];
+                    const rows = value as ServiceStatus[];
+                    serviceStatusList[serviceName] = rows.map(row => ({
+                        ...row,
+                        image: row.image || yamlImages.get(serviceName) || "",
+                        ports: row.ports && row.ports.length ? row.ports : yamlPorts.get(serviceName),
+                    }));
                 } else if (typeof value === "string") {
                     serviceStatusList[serviceName] = [{
                         name: serviceName,
                         status: value,
+                        image: yamlImages.get(serviceName) || "",
+                        ports: yamlPorts.get(serviceName),
                     }];
                 } else if (value && typeof value === "object" && typeof (value as { state? : unknown }).state === "string") {
                     const legacy = value as { state : string, ports? : string[] };
                     serviceStatusList[serviceName] = [{
                         name: serviceName,
                         status: legacy.state,
-                        ports: legacy.ports,
+                        image: yamlImages.get(serviceName) || "",
+                        ports: legacy.ports && legacy.ports.length ? legacy.ports : yamlPorts.get(serviceName),
                     }];
                 }
             }
@@ -506,33 +540,90 @@ function containerDotClass(status : string) : string {
 }
 
 /**
- * Build an openable URL for a published port string like
- * "0.0.0.0:8080->80/tcp", "[::]:80->80/tcp" or "0.0.0.0:5432->5432/tcp".
- * Returns null for internal-only ports or non-HTTP protocols (udp etc.),
- * which have no meaningful page to open in the browser.
+ * Build an openable URL for a published port string. Two input families:
+ * - Runtime form from docker compose ps: "0.0.0.0:8080->80/tcp", "[::]:80->80/tcp"
+ *   (also the legacy "Ports" string variants).
+ * - Declared form from the compose YAML: "8080:80", "127.0.0.1:8001:8001",
+ *   "3000", "8000-9000:80", "6060:6060/udp".
+ * The host part before the published port determines the target; for wildcard
+ * bindings it is the host running the containers (the stack's agent), not the
+ * machine the browser happens to be on. Returns null for non-HTTP protocols
+ * (udp etc.), which have no meaningful page to open in the browser.
  */
 function publicPortUrl(port : string) : string | null {
     if (port.includes("/udp")) {
         return null;
     }
-    const match = port.match(/^\[?([^\]:]+)\]?:\d+->/);
-    if (!match) {
+
+    const stackHost = stack.primaryHostname && stack.primaryHostname !== "localhost" ?
+        stack.primaryHostname :
+        location.hostname;
+
+    // Runtime form "host:published->target[/proto]"; host may be an IPv4,
+    // a bare IPv6 ("::1") or a bracketed IPv6 ("[::]")
+    let runtimeHost : string | null = null;
+    let runtimePublished : string | null = null;
+
+    const bracketMatch = port.match(/^\[([^\]]+)\]:(\d+)->/);
+    if (bracketMatch) {
+        runtimeHost = bracketMatch[1];
+        runtimePublished = bracketMatch[2];
+    } else {
+        const runtimeMatch = port.match(/^([0-9a-fA-F.:]+):(\d+)->/);
+        if (runtimeMatch) {
+            runtimeHost = runtimeMatch[1];
+            runtimePublished = runtimeMatch[2];
+        }
+    }
+
+    if (runtimeHost !== null && runtimePublished !== null) {
+        if (!runtimeHost || runtimeHost === "0.0.0.0" || runtimeHost === "::") {
+            return `http://${stackHost}:${runtimePublished}`;
+        }
+        // Bracket IPv6 hosts so the URL is valid
+        const urlHost = runtimeHost.includes(":") ? `[${runtimeHost}]` : runtimeHost;
+        return `http://${urlHost}:${runtimePublished}`;
+    }
+
+    // Declared form from the compose YAML: strip an optional protocol suffix.
+    // Shapes: "80" / "80-85" (container port, published 1:1 by compose short
+    // syntax), "8080:80" (hostPort:containerPort), "8000-9000:80" (host
+    // range), "127.0.0.1:8001:8001" (ip:hostPort:containerPort). The host
+    // port — what the browser must open — is the segment before the container
+    // port, or the bare segment itself for ranges/single ports.
+    const bare = port.split("/")[0];
+
+    // An explicit leading IPv4/hostname binding ("127.0.0.1:8001:8001") is
+    // recognizable by the last two segments being numeric ports
+    const colonParts = bare.split(":");
+    const tail = colonParts.slice(-2);
+    if (colonParts.length >= 3 && tail.every(p => /^\d+(-\d+)?$/.test(p))) {
+        const declaredHost = colonParts.slice(0, colonParts.length - 2).join(":");
+        const hostPort = tail[0].split("-")[0];
+        if (declaredHost === "0.0.0.0" || declaredHost === "::") {
+            return `http://${stackHost}:${hostPort}`;
+        }
+        return `http://${declaredHost}:${hostPort}`;
+    }
+
+    const parts = colonParts.filter(p => p.length > 0);
+    const containerPort = parts[parts.length - 1];
+    if (!/^\d+(-\d+)?$/.test(containerPort)) {
         return null;
     }
-    const published = port.match(/:(\d+)->/)?.[1];
-    if (!published) {
-        return null;
+
+    // hostPort:containerPort (2 segments) -> host port is the first segment
+    if (parts.length === 2) {
+        if (!/^\d+(-\d+)?$/.test(parts[0])) {
+            return null;
+        }
+        return `http://${stackHost}:${parts[0].split("-")[0]}`;
     }
-    const host = match[1];
-    // Wildcard bindings live on the host running the containers (the stack's
-    // agent), not on the machine the browser happens to be on
-    if (!host || host === "0.0.0.0" || host === "::" || host === "[::]") {
-        const stackHost = stack.primaryHostname && stack.primaryHostname !== "localhost" ?
-            stack.primaryHostname :
-            location.hostname;
-        return `http://${stackHost}:${published}`;
-    }
-    return `http://${host}:${published}`;
+
+    // Bare container port ("3000", "3000-3005"): compose short syntax
+    // publishes it 1:1 on the host, so the same port number is the best
+    // available link target.
+    return `http://${stackHost}:${containerPort.split("-")[0]}`;
 }
 
 function stackDotClass() : string {

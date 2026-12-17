@@ -131,6 +131,7 @@
                 </span>
                 <span style="flex: 1;"></span>
                 <span v-if="serverVersion" class="faint mono" style="font-size: 12px;">v{{ serverVersion }}</span>
+                <span v-if="composeVersion" class="faint mono" style="font-size: 12px;" :title="`docker compose CLI on this server — ps JSON fields vary by version`">compose {{ composeVersion }}</span>
                 <router-link to="/" class="brand-link" title="Dashboard">
                     <span class="brand-dot brand-dot-small">✨</span>
                     <span class="slop-text-gradient brand-text">Dockge</span>
@@ -168,6 +169,7 @@ const router = useRouter();
 const isAuthPage = computed(() => route.path === "/login" || route.path === "/setup");
 const booting = computed(() => !store.authReady);
 const serverVersion = computed(() => store.info.version as string | undefined);
+const composeVersion = computed(() => store.info.composeVersion as string | undefined);
 const avatarChar = computed(() => {
     if (store.username) {
         return store.username.charAt(0).toUpperCase();
